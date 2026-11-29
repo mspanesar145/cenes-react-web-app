@@ -1,45 +1,7 @@
-# Cenes — Interactive Web Demo
+# Cenes staging frontend — original UI
+Derived from the supplied cenes-web-app.zip, preserving its main layout and stylesheet. Run `npm install --include=dev`, `cp .env.example .env`, `npm run dev`. Use npm install rather than npm ci because the new phone library is not yet in the original lockfile. The development proxy targets staging; use test accounts only over HTTP. Configure HTTPS before public use.
 
-A responsive React + Vite prototype of Cenes, with **no backend APIs**.
+Country defaults use browser timezone for common regions, then browser locale; optionally configure a trusted country lookup endpoint in .env. Users may override the country. OTP uses E.164; resend countdown is a 60-second UI default. Monthly availability automatically reloads on month, member and time changes; saving does not depend on predictions. Existing members and unchanged timestamps are preserved. Same-day editing only. Chat, invitations, admin, recurring-event changes and external calendar integration are not enabled. Member avatars use initials. API response shapes and OTP error mapping require staging verification. The original dashboard/calendar layout remains. No production build or live integration test performed in this environment.
 
-## Requirements
-- Node.js 18 or newer
-- npm
-
-## Run
-```bash
-npm install
-npm run dev
-```
-Open the local URL printed by Vite (usually http://localhost:5173).
-
-## Build for static hosting
-```bash
-npm run build
-npm run preview
-```
-The production static site is in `dist/`.
-
-## Included workflows
-- User dashboard and separate Admin dashboard (switch via left sidebar)
-- Upcoming, past and owned events
-- Create, edit and delete events
-- Upload event cover images (max 2 MB for browser storage)
-- Monthly simulated availability and member free/busy filters
-- Event detail with owner gradient ring and owner checkmark
-- Event chat with browser-local message persistence
-- Invitation card preview and share-link controls
-- Me Time creation and repeat options
-- Calendar and demo profile/preferences
-- Responsive desktop/mobile browser layout
-
-## Important limitations
-- **No APIs or authentication.** The User/Admin switch demonstrates UI only; it does not enforce security.
-- Data is stored in the current browser's `localStorage`, not shared across users/devices. Clearing site data resets changes.
-- Availability is deterministic sample data, not actual scheduling information.
-- Invitation URLs are mock previews; events created in one browser are not available to other devices. Production invitation tokens require backend APIs.
-- Chat is local to the current browser and is not real-time multiuser chat.
-- Admin statistics are illustrative.
-- Calendar sync toggles do not connect to Google or Outlook.
-- Uploaded images are stored as data URLs in browser storage; large collections may exceed browser quotas.
-- This is a design/interaction prototype, not a production-ready implementation.
+## Approved UI update
+Run `npm install --include=dev`, copy `.env.example` to `.env`, then `npm run dev` (strict port 5173). The original layout is retained. Monthly predictions refresh on time/member/month changes. Overnight events can be saved but monthly predictions are unavailable for overnight slots. Share links require sign-in and existing event access; localhost links are local only. Friend selection is searchable and loads paginated results; existing event members remain read-only in edit mode. Profile name and photo use existing User Service endpoints. Production build and live API checks are pending.
