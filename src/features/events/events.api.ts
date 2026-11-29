@@ -1,0 +1,16 @@
+import { request } from '../../services/httpClient';
+import type { EventItem } from "../../services/httpClient";
+export const eventsApi = {
+  remove: (id: string) => request(`/api/v1/events/${id}`, 'DELETE'),
+  events: () => request<{
+    content: EventItem[];
+  }>('/api/v1/events/me?page=0&size=100'),
+  create: (body: unknown) => request<EventItem>('/api/v1/events', 'POST', body),
+  event: (id: string) => request<EventItem>(`/api/v1/events/${id}`),
+  members: (id: string) => request<{
+    userId: string;
+    role: string;
+    status: string;
+  }[]>(`/api/v1/events/${id}/members`),
+  edit: (id: string, body: unknown) => request<EventItem>(`/api/v1/events/${id}`, 'PUT', body)
+};
