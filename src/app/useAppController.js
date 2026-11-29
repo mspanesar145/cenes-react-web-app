@@ -1,3 +1,4 @@
+import { compressEventImage } from '../utils/compressEventImage';
 import { useState } from 'react';
 import { getCountries } from 'libphonenumber-js';
 import { hasSession } from '../services/api';
@@ -70,6 +71,36 @@ export function useAppController() {
   const countryTouched = React.useRef(false);
   const saveLock = React.useRef(false);
   const imageUrls = React.useRef([]);
+  const imageJobs = React.useRef(new Map());
+  const [imageStatus, setImageStatus] = useState({});
+  const sessionOwner = React.useRef(null);
+  sessionOwner.current = profile?.userId;
+  const clearImageJobs = () => { imageJobs.current.clear(); setImageStatus({}); sessionOwner.current = null; };
+  const runImageJob = async (id, job) => {
+    if (job.running || imageJobs.current.get(id) !== job) return;
+    job.running = true;
+    const active = () => imageJobs.current.get(id) === job && sessionOwner.current === job.owner;
+    const status = value => { if (active()) setImageStatus(v => ({...v, [id]: value})); };
+    status('uploading');
+    try {
+      const file = await job.file;
+      if (!active()) return;
+      if (!job.uploaded) {
+        await uploadEventImage(id, file);
+        job.uploaded = true;
+      }
+      if (!active()) return;
+      const blob = await eventImage(id);
+      if (!active()) return;
+      const image = URL.createObjectURL(blob);
+      imageUrls.current.push(image);
+      setEvents(v => v.map(e => e.id === id ? {...e, image} : e));
+      status(null);
+      imageJobs.current.delete(id);
+    } catch { status('failed'); }
+    finally { job.running = false; }
+  };
+  const retryImage = id => { const job = imageJobs.current.get(id); if (job) void runImageJob(id, job); };
   const [calendarView, setCalendarView] = useState('Month');
   const [calendarSources, setCalendarSources] = useState(() => stored('cenes-calendar-sources-v2', {
     google: {
@@ -317,6 +348,8 @@ export function useAppController() {
     };
   }, []);
   const openCreate = (type = 'EVENT', existing = null) => {
+    if (saveLock.current) return;
+    if (existing && imageJobs.current.get(existing.id)?.running) return notify('Please wait for the cover upload to finish before editing.');
     const now = new Date(),
       later = new Date(now.getTime() + 3600000),
       time = d => d.toTimeString().slice(0, 5);
@@ -417,17 +450,29 @@ export function useAppController() {
         eventType: form.type === 'ME_TIME' ? 'ME_TIME' : 'NORMAL',
         memberIds: form.type === 'ME_TIME' ? [] : form.members.filter(id => id !== profile.userId)
       });
-      let warning = '';
-      if (imageFile) try {
-        await uploadEventImage(e.id, imageFile);
-      } catch {
-        warning = ' Photo upload failed; retry in Edit Event.';
-      }
-      const updated = await mapEvent(await api.event(e.id).catch(() => e));
+      // The create/edit response is authoritative; render it without waiting for follow-up requests.
+      const owner = e.ownerId || profile.userId;
+      if (sessionOwner.current !== profile.userId) return;
+      const [date, start] = parts(e.startTime || body.startTime, e.timezone || zone);
+      const [endDate, end] = parts(e.endTime || body.endTime, e.timezone || zone);
+      const members = old?.members || [...new Set([owner, ...(form.type === 'ME_TIME' ? [] : form.members)])];
+      const updated = {...old, ...body, ...e, owner, date, start, endDate, end,
+        members, memberRows: old?.memberRows || [], image: old?.image || '',
+        type: form.type, repeat: form.repeat};
       setEvents(v => [updated, ...v.filter(x => x.id !== e.id)]);
       setSelected(e.id);
+      setDetailTab('about');
       go('detail');
-      notify((draft ? 'Event updated successfully.' : 'Event created successfully.') + warning);
+      notify(draft ? 'Event updated successfully.' : 'Event created successfully.');
+      // Refresh membership independently; do not overwrite the cover or event details.
+      void api.members(e.id).then(rows => {
+        if (sessionOwner.current === owner) setEvents(v => v.map(x => x.id === e.id ? {...x, members: rows.map(m => m.userId), memberRows: rows} : x));
+      }).catch(() => {});
+      if (imageFile) {
+        const job = {file: imageFile, owner, running: false, uploaded: false};
+        imageJobs.current.set(e.id, job);
+        void runImageJob(e.id, job);
+      }
     } catch (e) {
       notify(friendly(e, 'Unable to save event. Your details have been retained.'));
     } finally {
@@ -454,8 +499,7 @@ export function useAppController() {
   const upload = e => {
     let f = e.target.files?.[0];
     if (!f) return;
-    if (f.size > 5 * 1024 * 1024) return notify('Choose an image under 5 MB');
-    setImageFile(f);
+    setImageFile(compressEventImage(f));
     let r = new FileReader();
     r.onload = () => setForm(x => ({
       ...x,
@@ -558,6 +602,9 @@ export function useAppController() {
     profile,
     save,
     saving,
+    imageStatus,
+    retryImage,
+    clearImageJobs,
     calError,
     event,
     detailTab,

@@ -11,7 +11,9 @@ export default function EventCard({
 }) {
   const {
     openEvent,
-    isPast
+    isPast,
+    imageStatus,
+    retryImage
   } = useAppState();
   return <div className="event-card clickable" key={e.id} tabIndex={0} role="link" onClick={() => openEvent(e)} onKeyDown={x => {
     if (x.target === x.currentTarget && ['Enter', ' '].includes(x.key)) {
@@ -20,7 +22,7 @@ export default function EventCard({
     }
   }}><div className="event-thumb" style={e.image ? {
       backgroundImage: `url(${e.image})`
-    } : undefined}>{!e.image && <CalendarDays size={33} />}</div><div className="event-body"><div className="event-title"><b onClick={() => openEvent(e)}>{e.title}</b><span className={'tag ' + (isPast(e) ? 'neutral' : 'success')}>{isPast(e) ? 'Completed' : 'Upcoming'}</span></div><p><CalendarDays size={14} />{fmtDate(e.date)} · {fmtTime(e.start)}–{fmtTime(e.end)}</p>{e.type !== 'ME_TIME' && <p><MapPin size={14} />{e.location || 'Online / TBD'}</p>}<div className="event-bottom"><div className="avatar-stack">{e.members.slice(0, 4).map(id => <Avatar key={id} id={id} size={31} owner={id === e.owner} />)}{e.members.length > 4 && <span className="more">+{e.members.length - 4}</span>}</div><div className="event-actions"><button title="Details" onClick={x => {
+    } : undefined}>{!e.image && <CalendarDays size={33} />}</div><div className="event-body">{imageStatus[e.id] && <div className="cover-upload-status" role="status">{imageStatus[e.id] === 'uploading' ? <><span className="spinner" /> Uploading image…</> : <>Cover unavailable. <button className="linkbtn" onClick={x => {x.stopPropagation(); retryImage(e.id);}}>Retry</button></>}</div>}<div className="event-title"><b onClick={() => openEvent(e)}>{e.title}</b><span className={'tag ' + (isPast(e) ? 'neutral' : 'success')}>{isPast(e) ? 'Completed' : 'Upcoming'}</span></div><p><CalendarDays size={14} />{fmtDate(e.date)} · {fmtTime(e.start)}–{fmtTime(e.end)}</p>{e.type !== 'ME_TIME' && <p><MapPin size={14} />{e.location || 'Online / TBD'}</p>}<div className="event-bottom"><div className="avatar-stack">{e.members.slice(0, 4).map(id => <Avatar key={id} id={id} size={31} owner={id === e.owner} />)}{e.members.length > 4 && <span className="more">+{e.members.length - 4}</span>}</div><div className="event-actions"><button title="Details" onClick={x => {
             x.stopPropagation();
             openEvent(e);
           }}><ChevronRight size={18} /></button></div></div></div></div>;
