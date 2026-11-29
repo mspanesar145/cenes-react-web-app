@@ -10,7 +10,8 @@ permissions:
 jobs:
   check-oidc:
     runs-on: ubuntu-latest
-
+    environment: Stage
+    
     steps:
       - name: Print GitHub information
         run: |
