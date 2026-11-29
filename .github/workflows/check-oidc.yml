@@ -12,11 +12,17 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      - name: Print GitHub information
+        run: |
+          echo "Repository: $GITHUB_REPOSITORY"
+          echo "Branch: $GITHUB_REF"
+
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
-          aws-region: ${{ vars.AWS_REGION }}
+          aws-region: us-west-1
+          disable-retry: true
 
       - name: Verify AWS identity
         run: aws sts get-caller-identity
