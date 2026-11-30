@@ -83,10 +83,17 @@ export function useAppController() {
     const status = value => { if (active()) setImageStatus(v => ({...v, [id]: value})); };
     status('uploading');
     try {
-      const file = await job.file;
+      const file = await compressEventImage(job.file);
       if (!active()) return;
       if (!job.uploaded) {
-        await uploadEventImage(id, file);
+        for (let attempt = 0; ; attempt++) {
+          if (!active()) return;
+          try { await uploadEventImage(id, file); break; }
+          catch (err) {
+            if (attempt >= 2 || !(err instanceof TypeError || [408, 429, 500, 502, 503, 504].includes(err.status))) throw err;
+            await new Promise(resolve => setTimeout(resolve, 1000 * (attempt + 1)));
+          }
+        }
         job.uploaded = true;
       }
       if (!active()) return;
@@ -97,7 +104,7 @@ export function useAppController() {
       setEvents(v => v.map(e => e.id === id ? {...e, image} : e));
       status(null);
       imageJobs.current.delete(id);
-    } catch { status('failed'); }
+    } catch (err) { status('failed'); if (active()) notify('Event saved, but photo failed: ' + (err.message || 'Please retry.')); }
     finally { job.running = false; }
   };
   const retryImage = id => { const job = imageJobs.current.get(id); if (job) void runImageJob(id, job); };
@@ -523,7 +530,7 @@ export function useAppController() {
   const upload = e => {
     let f = e.target.files?.[0];
     if (!f) return;
-    setImageFile(compressEventImage(f));
+    setImageFile(f);
     let r = new FileReader();
     r.onload = () => setForm(x => ({
       ...x,
@@ -555,14 +562,13 @@ export function useAppController() {
   };
   const updateProfile = async file => {
     if (profileLock.current) return;
-    if (file && (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024)) return notify('Choose a JPG, PNG or WebP image under 5 MB.');
     if (!file && !displayName.trim()) return notify('Enter your name.');
     profileLock.current = true;
     setProfileBusy(true);
     setPhotoBusy(Boolean(file));
     try {
       if (file) {
-        await api.picture(file);
+        await api.picture(await compressEventImage(file));
       } else {
         await api.update(displayName.trim());
       }
