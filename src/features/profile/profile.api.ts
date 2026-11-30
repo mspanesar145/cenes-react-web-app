@@ -22,6 +22,7 @@ export const profileApi = {
       if (batch.length < 100) return all;
     }
   },
+  searchFriends: (phone: string) => request<Person[]>(`/api/v1/users/friends/search?phone=${encodeURIComponent(phone)}&page=0&size=20`),
   lookup: (phone: string) => request<Person[]>('/api/v1/users/contacts/lookup', 'POST', {
     phoneNumbers: [phone]
   }),

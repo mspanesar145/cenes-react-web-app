@@ -175,10 +175,34 @@ export function useAppController() {
     setDetailTab('about');
     go('detail');
   };
-  const event = events.find(e => e.id === selected) || events[0];
+  const event = events.find(e => e.id === selected);
   const visibleEvents = events.filter(e => e.type !== 'ME_TIME' && e.title.toLowerCase().includes(search.toLowerCase()));
   const isPast = e => e.date < iso(today);
-  const viewEvents = visibleEvents.filter(e => filter === 'All' || filter === 'Upcoming' && !isPast(e) || filter === 'Past' && isPast(e) || filter === 'Mine' && e.owner === profile?.userId);
+  const viewEvents = visibleEvents.filter(e => filter === 'All' || filter === 'Upcoming' && !isPast(e) || filter === 'Past' && isPast(e) || filter === 'Mine' && e.owner === profile?.userId || filter === 'Invited' && e.owner !== profile?.userId);
+  const rsvpLocks = React.useRef(new Set());
+  const [rsvpBusy, setRsvpBusy] = useState({});
+  const respondToEvent = async (e, status) => {
+    const uid = profile?.userId;
+    if (!uid || e.owner === uid || rsvpLocks.current.has(e.id)) return;
+    rsvpLocks.current.add(e.id);
+    setRsvpBusy(v => ({...v, [e.id]: true}));
+    try {
+      const row = await api.rsvp(e.id, status);
+      if (sessionOwner.current !== uid) return;
+      if (status === 'DECLINED') {
+        setEvents(v => v.filter(x => x.id !== e.id));
+        if (screen === 'detail' && selected === e.id) go('events');
+      } else {
+        setEvents(v => v.map(x => x.id === e.id ? {...x, memberRows: (x.memberRows || []).map(m => m.userId === uid ? {...m, ...row, status, invitationStatus: status} : m)} : x));
+      }
+      notify(status === 'ACCEPTED' ? 'Invitation accepted.' : 'Invitation declined.');
+    } catch (err) {
+      if (sessionOwner.current === uid) notify(friendly(err, 'Unable to respond to invitation. Please try again.'));
+    } finally {
+      rsvpLocks.current.delete(e.id);
+      setRsvpBusy(v => ({...v, [e.id]: false}));
+    }
+  };
   const friendly = (e, fallback) => {
     if (e?.status === 401) return 'Your session has expired. Please sign in again.';
     if (e?.status === 429) return 'Too many attempts. Please try again later.';
@@ -604,6 +628,8 @@ export function useAppController() {
     saving,
     imageStatus,
     retryImage,
+    rsvpBusy,
+    respondToEvent,
     clearImageJobs,
     calError,
     event,
