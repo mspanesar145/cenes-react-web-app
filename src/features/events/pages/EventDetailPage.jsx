@@ -46,7 +46,7 @@ export default function EventDetailPage() {
               }]
             }));
             setMessage('');
-          }} />}</div></div><div className="card"><h3>Quick actions</h3>{event.type !== 'ME_TIME' && event.visibility !== 'PRIVATE' && <button className="ghost wide" onClick={() => shareEvent(event)}><Share2 size={16} />Share Link</button>}{event.owner === profile?.userId && <button className="dangerbtn wide" onClick={() => {
+          }} />}</div></div><div className="card"><h3>Quick actions</h3>{event.owner === profile?.userId && event.type !== 'ME_TIME' && event.visibility !== 'PRIVATE' && <button className="ghost wide" onClick={() => shareEvent(event)}><Share2 size={16} />Share Link</button>}{event.owner === profile?.userId && event.type !== 'ME_TIME' && <button className="ghost wide" onClick={async()=>{if(confirm('Disable the public invitation link?')) try {await api.revokeInvitation(event.id);notify('Invitation link disabled');} catch {notify('Unable to disable link');}}}>Disable invitation link</button>}{event.owner === profile?.userId && <button className="dangerbtn wide" onClick={() => {
           if (confirm('Delete this event?')) {
             api.remove(event.id).then(() => {
               setEvents(old => old.filter(e => e.id !== event.id));

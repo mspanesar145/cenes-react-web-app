@@ -504,7 +504,7 @@ export function useAppController() {
       setSaving(false);
     }
   };
-  const invitationUrl = e => `${location.origin}/?event=${encodeURIComponent(e.id)}`;
+
   const send = () => {
     if (!message.trim()) return;
     setChats(old => ({
@@ -537,17 +537,20 @@ export function useAppController() {
     go('dashboard');
   };
   const shareEvent = async e => {
-    const url = invitationUrl(e);
+    let url;
     try {
+      if (!confirm('Create a public invitation link? Anyone with it can view and join. Any previous link will stop working.')) return;
+      const {token} = await api.createInvitation(e.id);
+      url = `${location.origin}/?invite=${encodeURIComponent(token)}`;
       if (navigator.share) await navigator.share({
         title: e.title,
         url
       });else if (navigator.clipboard) {
         await navigator.clipboard.writeText(url);
-        notify('Event link copied. Sign-in and event access are required.');
-      } else notify(url);
+        notify('Public invitation link copied.');
+      } else window.prompt('Copy invitation link',url);
     } catch (err) {
-      if (err.name !== 'AbortError') notify(url);
+      if (err.name !== 'AbortError') { if (url) window.prompt('Copy invitation link',url); else notify(friendly(err,'Unable to create invitation')); }
     }
   };
   const updateProfile = async file => {
