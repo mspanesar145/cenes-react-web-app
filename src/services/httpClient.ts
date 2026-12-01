@@ -1,3 +1,4 @@
+import {imageDebug,errorInfo} from '../utils/imageUploadDebugger';
 export type Person = {
   userId: string;
   displayName: string;
@@ -58,11 +59,15 @@ export async function request<T>(path: string, method = 'GET', body?: unknown, a
   const headers: Record<string, string> = {};
   if (body !== undefined && !(body instanceof FormData)) headers['Content-Type'] = 'application/json';
   if (auth && tokens) headers.Authorization = `Bearer ${tokens.accessToken}`;
+  const imageRequest = body instanceof FormData && /\/(image|profile-picture)$/.test(path);
+  const started = Date.now();
+  if(imageRequest) imageDebug("HTTP request",method + " " + path.replace(/\/events\/[^/]+\/image$/, "/events/:id/image"));
   const r = await fetch(base + path, {
     method,
     headers,
     body: body === undefined ? undefined : body instanceof FormData ? body : JSON.stringify(body)
-  });
+  }).catch(err => {if(imageRequest) imageDebug("HTTP network failure",errorInfo(err));throw err;});
+  if(imageRequest) imageDebug("HTTP response",`status=${r.status}, elapsed=${Date.now()-started}ms`);
   if (r.status === 401 && auth && retry && tokens?.refreshToken) {
     if (!refresh) {
       const old = tokens;

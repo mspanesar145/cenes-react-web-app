@@ -1,3 +1,4 @@
+import {imageDebug,fileInfo,errorInfo,clearImageDebug} from '../utils/imageUploadDebugger';
 import { compressEventImage } from '../utils/compressEventImage';
 import { useState } from 'react';
 import { getCountries } from 'libphonenumber-js';
@@ -75,20 +76,21 @@ export function useAppController() {
   const [imageStatus, setImageStatus] = useState({});
   const sessionOwner = React.useRef(null);
   sessionOwner.current = profile?.userId;
-  const clearImageJobs = () => { imageJobs.current.clear(); setImageStatus({}); sessionOwner.current = null; };
+  const clearImageJobs = () => { clearImageDebug(); imageJobs.current.clear(); setImageStatus({}); sessionOwner.current = null; };
   const runImageJob = async (id, job) => {
     if (job.running || imageJobs.current.get(id) !== job) return;
     job.running = true;
     const active = () => imageJobs.current.get(id) === job && sessionOwner.current === job.owner;
     const status = value => { if (active()) setImageStatus(v => ({...v, [id]: value})); };
     status('uploading');
+    imageDebug('Event image job started',fileInfo(job.file));
     try {
       const file = await compressEventImage(job.file);
       if (!active()) return;
       if (!job.uploaded) {
         for (let attempt = 0; ; attempt++) {
           if (!active()) return;
-          try { await uploadEventImage(id, file); break; }
+          try { imageDebug('Event upload attempt',String(attempt+1)); await uploadEventImage(id, file); imageDebug('Event upload accepted'); break; }
           catch (err) {
             if (attempt >= 2 || !(err instanceof TypeError || [408, 429, 500, 502, 503, 504].includes(err.status))) throw err;
             await new Promise(resolve => setTimeout(resolve, 1000 * (attempt + 1)));
@@ -97,14 +99,16 @@ export function useAppController() {
         job.uploaded = true;
       }
       if (!active()) return;
+      imageDebug('Event preview retrieval started');
       const blob = await eventImage(id);
+      imageDebug('Event preview received',fileInfo(blob));
       if (!active()) return;
       const image = URL.createObjectURL(blob);
       imageUrls.current.push(image);
       setEvents(v => v.map(e => e.id === id ? {...e, image} : e));
       status(null);
       imageJobs.current.delete(id);
-    } catch (err) { status('failed'); if (active()) notify('Event saved, but photo failed: ' + (err.message || 'Please retry.')); }
+    } catch (err) { imageDebug('Event image job failed',errorInfo(err)); status('failed'); if (active()) notify('Event saved, but photo failed: ' + (err.message || 'Please retry.')); }
     finally { job.running = false; }
   };
   const retryImage = id => { const job = imageJobs.current.get(id); if (job) void runImageJob(id, job); };
@@ -530,15 +534,17 @@ export function useAppController() {
   const upload = e => {
     let f = e.target.files?.[0];
     if (!f) return;
+    imageDebug('Event file selected',fileInfo(f));
     setImageFile(f);
     let r = new FileReader();
     r.onload = () => setForm(x => ({
       ...x,
       image: r.result
     }));
+    r.onerror=()=>imageDebug('Event preview FileReader failed');
     r.readAsDataURL(f);
   };
-  const menu = role === 'ADMIN' ? [['dashboard', 'Admin Dashboard', LayoutDashboard], ['users', 'Users', Users], ['reports', 'Reports', BarChart3], ['settings', 'Settings', Settings]] : [['dashboard', 'Dashboard', LayoutDashboard], ['events', 'My Events', CalendarDays], ['create', 'Create Event', CalendarPlus], ['calendar', 'My Calendar', CalendarCheck], ['metime', 'Me Time', Heart], ['profile', 'Profile', UserRound]];
+  const menu = role === 'ADMIN' ? [['dashboard', 'Admin Dashboard', LayoutDashboard], ['users', 'Users', Users], ['reports', 'Reports', BarChart3], ['settings', 'Settings', Settings]] : [['dashboard', 'Dashboard', LayoutDashboard], ['events', 'My Events', CalendarDays], ['create', 'Create Event', CalendarPlus], ['calendar', 'My Calendar', CalendarCheck], ['metime', 'Me Time', Heart], ['friends', 'Friends', Users], ['profile', 'Profile', UserRound]];
   const setDemoRole = v => {
     setRole(v);
     go('dashboard');
@@ -568,7 +574,9 @@ export function useAppController() {
     setPhotoBusy(Boolean(file));
     try {
       if (file) {
+        imageDebug('Profile file selected',fileInfo(file));
         await api.picture(await compressEventImage(file));
+        imageDebug('Profile upload accepted');
       } else {
         await api.update(displayName.trim());
       }
@@ -583,16 +591,20 @@ export function useAppController() {
       }
       if (file) {
         try {
+          imageDebug('Profile preview retrieval started');
           const url = URL.createObjectURL(await profileImage(p.userId));
+          imageDebug('Profile preview received');
           imageUrls.current.push(url);
           if (person) person.photo = url;
         } catch {
+          imageDebug('Profile preview retrieval failed');
           notify('Photo saved, but the preview could not be refreshed.');
           return;
         }
       }
       notify(file ? 'Profile photo updated successfully.' : 'Name updated successfully.');
     } catch (e) {
+      if(file) imageDebug('Profile image job failed',errorInfo(e));
       notify(file ? 'Profile photo failed: '+(e.message || 'Please retry.') : friendly(e, 'Unable to update profile. Please try again.'));
     } finally {
       profileLock.current = false;
