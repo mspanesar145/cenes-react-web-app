@@ -22,11 +22,18 @@ export const profileApi = {
       if (batch.length < 100) return all;
     }
   },
-  searchFriends: (phone: string) => request<Person[]>(`/api/v1/users/friends/search?phone=${encodeURIComponent(phone)}&page=0&size=20`),
-  lookup: (phone: string) => request<Person[]>('/api/v1/users/contacts/lookup', 'POST', {
-    phoneNumbers: [phone]
-  }),
-  addFriend: (userId: string) => request('/api/v1/users/friends', 'POST', {
-    userId
-  })
+  suggested: () => listConnections('/suggested'),
+  hidden: () => listConnections('/hidden'),
+  removeFriend: (id: string) => request(`/api/v1/users/friends/${encodeURIComponent(id)}`, 'DELETE'),
+  hideFriend: (id: string) => request(`/api/v1/users/friends/${encodeURIComponent(id)}/hide`, 'POST'),
+  connectionLink: (id: string) => request<{token:string}>(`/api/v1/users/connections/link/${encodeURIComponent(id)}`, 'POST'),
+  acceptConnection: (token: string) => request(`/api/v1/users/connections/${encodeURIComponent(token)}/accept`, 'POST')
 };
+async function listConnections(suffix: string) {
+  const all: Person[] = [];
+  for (let page=0; ;page++) {
+    const batch = await request<Person[]>(`/api/v1/users/friends${suffix}?page=${page}&size=100`);
+    all.push(...batch);
+    if(batch.length < 100) return all;
+  }
+}

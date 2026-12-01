@@ -4,8 +4,9 @@ export async function compressEventImage(file) {
   try {
     const img = new Image();
     await new Promise((resolve, reject) => {
-      img.onload = resolve;
-      img.onerror = () => reject(new Error('Cannot decode this photo. Select a JPEG or PNG photo.'));
+      const timer = setTimeout(() => reject(new Error("Photo decoding timed out. Try a smaller JPEG.")), 15000);
+      img.onload = () => {clearTimeout(timer);resolve();};
+      img.onerror = () => {clearTimeout(timer);reject(new Error('Cannot decode this photo. For iPhone HEIC photos, try a JPEG or screenshot.'));};
       img.src = url;
     });
     const scale = Math.min(1, 1280 / Math.max(img.naturalWidth, img.naturalHeight));
@@ -22,5 +23,8 @@ export async function compressEventImage(file) {
       if (!blob || blob.type !== 'image/jpeg' || !blob.size) throw new Error('Photo conversion failed. Select a JPEG photo.');
       if (blob.size <= 500 * 1024 || quality === 0.5) return new File([blob], file.name.replace(/\.[^.]+$/, '') + '.jpg', {type: 'image/jpeg'});
     }
+  } catch (error) {
+    if (["image/jpeg", "image/png"].includes(file.type) && file.size <= 500 * 1024) return file;
+    throw error;
   } finally { URL.revokeObjectURL(url); }
 }

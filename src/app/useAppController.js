@@ -546,7 +546,7 @@ export function useAppController() {
   const shareEvent = async e => {
     let url;
     try {
-      if (!confirm('Create a public invitation link? Anyone with it can view and join. Any previous link will stop working.')) return;
+      if (!confirm('Create a public invitation link? Anyone with it can view and join.')) return;
       const {token} = await api.createInvitation(e.id);
       url = `${location.origin}/?invite=${encodeURIComponent(token)}`;
       if (navigator.share) await navigator.share({
@@ -593,7 +593,7 @@ export function useAppController() {
       }
       notify(file ? 'Profile photo updated successfully.' : 'Name updated successfully.');
     } catch (e) {
-      notify(friendly(e, 'Unable to update profile. Please try again.'));
+      notify(file ? 'Profile photo failed: '+(e.message || 'Please retry.') : friendly(e, 'Unable to update profile. Please try again.'));
     } finally {
       profileLock.current = false;
       setProfileBusy(false);

@@ -16,6 +16,7 @@ import FriendsDialog from '../../features/events/components/FriendsDialog';
 import AlertDialog from '../common/AlertDialog';
 import { useAppState } from '../../app/AppContext';
 export default function WorkspaceLayout() {
+  const [manage,setManage]=React.useState(false);
   const {
     mobileNav,
     role,
@@ -38,5 +39,5 @@ export default function WorkspaceLayout() {
     draft,
     form
   } = useAppState();
-  return <div className="app"><Sidebar /><div className="main"><Header /><main className="content">{screen === 'dashboard' ? <DashboardPage /> : role === 'ADMIN' ? <AdminPage /> : screen === 'events' ? <EventsPage /> : screen === 'create' ? <EventFormPage /> : screen === 'detail' ? <EventDetailPage /> : screen === 'metime' ? <MeTimePage /> : screen === 'calendar' ? <CalendarPage /> : screen === 'connections' ? <ConnectionsPage /> : screen === 'chats' ? <ChatPage /> : screen === 'profile' ? <ProfilePage /> : screen === 'invitations' ? <InvitationsPage /> : <DashboardPage />}</main></div>{<FriendsDialog />}{saving && <div className="save-shade" role="status" aria-live="polite"><div className="card save-dialog"><span className="spinner" /><h3>{draft ? 'Updating' : 'Creating'} {form.type === 'ME_TIME' ? 'Me Time' : 'event'}…</h3><p className="muted">Please wait while your changes are saved.</p></div></div>}{<AlertDialog />}</div>;
+  return <div className="app"><Sidebar /><div className="main"><Header />{role!=='ADMIN'&&<button onClick={()=>setManage(true)}>Friends</button>}<main className="content">{screen === 'dashboard' ? <DashboardPage /> : role === 'ADMIN' ? <AdminPage /> : screen === 'events' ? <EventsPage /> : screen === 'create' ? <EventFormPage /> : screen === 'detail' ? <EventDetailPage /> : screen === 'metime' ? <MeTimePage /> : screen === 'calendar' ? <CalendarPage /> : screen === 'connections' ? <ConnectionsPage /> : screen === 'chats' ? <ChatPage /> : screen === 'profile' ? <ProfilePage /> : screen === 'invitations' ? <InvitationsPage /> : <DashboardPage />}</main></div>{<FriendsDialog />}{manage&&<FriendsDialog manage onClose={()=>setManage(false)}/>}{saving && <div className="save-shade" role="status" aria-live="polite"><div className="card save-dialog"><span className="spinner" /><h3>{draft ? 'Updating' : 'Creating'} {form.type === 'ME_TIME' ? 'Me Time' : 'event'}…</h3><p className="muted">Please wait while your changes are saved.</p></div></div>}{<AlertDialog />}</div>;
 }

@@ -5,6 +5,10 @@ export const eventsApi = {
   revokeInvitation: (id: string) => request(`/api/v1/events/${id}/invitations`, 'DELETE'),
   publicInvitation: (token: string) => request<any>(`/api/v1/invitations/${encodeURIComponent(token)}`, 'GET', undefined, false),
   acceptInvitation: (token: string) => request<{eventId:string}>(`/api/v1/invitations/${encodeURIComponent(token)}/accept`, 'POST'),
+  invitationViewer: (token:string) => request<any>(`/api/v1/invitations/${encodeURIComponent(token)}/me`),
+  invitationGuests: (token:string) => request<any[]>(`/api/v1/invitations/${encodeURIComponent(token)}/attendees`),
+  registerInvitation: (token:string) => request<any>(`/api/v1/invitations/${encodeURIComponent(token)}/register`, 'POST'),
+  declineInvitation: (token:string) => request<any>(`/api/v1/invitations/${encodeURIComponent(token)}/decline`, 'POST'),
   remove: (id: string) => request(`/api/v1/events/${id}`, 'DELETE'),
   events: () => request<{
     content: EventItem[];
