@@ -1,16 +1,5 @@
-import React from 'react';
-import { MessageCircle } from 'lucide-react';
-import ChatPanel from '../components/ChatPanel';
-import { useAppState } from '../../../app/AppContext';
-export default function ChatPage() {
-  const {
-    events,
-    chatEvent,
-    setChatEvent,
-    chats,
-    message,
-    setMessage,
-    send
-  } = useAppState();
-  return <><div className="page-title"><div><h1>Messages</h1><p>Event-based conversations with your members.</p></div></div><div className="chat-layout"><div className="card chat-sidebar"><h3>Conversations</h3>{events.filter(e => e.type === 'EVENT').map(e => <button className={chatEvent === e.id ? 'conversation selected' : 'conversation'} key={e.id} onClick={() => setChatEvent(e.id)}><MessageCircle size={19} /><span><b>{e.title}</b><small>{(chats[e.id] || []).length} messages</small></span></button>)}</div><div className="card chat-main"><h3>{events.find(e => e.id === chatEvent)?.title || 'Event Chat'}</h3><ChatPanel eventId={chatEvent} chats={chats} message={message} setMessage={setMessage} onSend={send} /></div></div></>;
-}
+import React,{useEffect,useState} from 'react';
+import {request} from '../../../services/httpClient';
+import {useAppState} from '../../../app/AppContext';
+import LiveChat from '../components/LiveChat';
+export default function ChatPage(){const {chatEvent,setChatEvent}=useAppState();const [items,setItems]=useState([]),[error,setError]=useState('');useEffect(()=>{let active=true;const load=()=>request('/api/v1/chat/events').then(v=>{if(active){setItems(v);setError('');}}).catch(e=>{if(active)setError(e.message);});load();const t=setInterval(load,10000);return()=>{active=false;clearInterval(t);};},[]);const selected=items.find(x=>x.event_id===chatEvent);return <><div className="page-title"><h1>Chats</h1></div>{error&&<p role="alert">{error}</p>}<div className="chat-layout"><div className="card chat-sidebar"><h3>Conversations</h3>{items.map(x=><button key={x.event_id} className={'conversation '+(x.event_id===chatEvent?'selected':'')} onClick={()=>setChatEvent(x.event_id)}>{x.title} {x.unread_count>0&&<span className="unread-badge">{x.unread_count}</span>}</button>)}</div><div className="card chat-main">{selected?<><h3>{selected.title}</h3><LiveChat key={chatEvent} eventId={chatEvent}/></>:<p>Select a conversation.</p>}</div></div></>;}

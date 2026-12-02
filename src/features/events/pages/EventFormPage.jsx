@@ -1,3 +1,5 @@
+import Avatar from "../../../components/common/Avatar";
+import {name} from "../../../utils/shared";
 import React from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { ImagePlus } from 'lucide-react';
@@ -77,7 +79,7 @@ export default function EventFormPage() {
               }} /></label></div></>}{form.type === 'ME_TIME' ? <p className="muted"><Lock size={15} /> Private — others only see you as busy.</p> : <><h4>Invite members</h4><button className="ghost wide" onClick={() => {
             setFriendQuery('');
             setFriendModal(true);
-          }}><Users size={17} />{form.members.filter(id => id !== profile.userId).length} friends selected</button></>}<button className="primary wide" onClick={save} disabled={saving}><Check size={17} />{saving ? 'Saving…' : draft ? 'Save Changes' : form.type === 'ME_TIME' ? 'Save Me Time' : 'Create Event'}</button></div><div>{form.type === 'ME_TIME' ? <div className="card"><h3>Me Time preview</h3><div className="metime-preview"><Heart size={45} /><h2>{form.title || 'Your personal time'}</h2><p>{fmtDate(form.date)} · {fmtTime(form.start)}–{fmtTime(form.end)}</p><span className="tag">Private</span></div><p className="muted">Private activities block your availability without revealing the title to other users.</p></div> : <><div className="card"><div className="section-head"><h3>Check availability</h3><span className="tag">Live availability</span></div><div className="two-fields"><label>From<input type="time" value={start} onChange={e => {
+          }}><Users size={17} />{form.members.filter(id => id !== profile.userId).length} friends selected</button><div className="selected-members">{form.members.map(id=><div key={id}><Avatar id={id} size={40}/><small>{name(id)}</small></div>)}</div></>}</div><div>{form.type === 'ME_TIME' ? <div className="card"><h3>Me Time preview</h3><div className="metime-preview"><Heart size={45} /><h2>{form.title || 'Your personal time'}</h2><p>{fmtDate(form.date)} · {fmtTime(form.start)}–{fmtTime(form.end)}</p><span className="tag">Private</span></div><p className="muted">Private activities block your availability without revealing the title to other users.</p></div> : <><div className="card"><div className="section-head"><h3>Check availability</h3><span className="tag">Live availability</span></div><div className="two-fields"><label>From<input type="time" value={start} onChange={e => {
                   setStart(e.target.value);
                   setForm(f => ({
                     ...f,
@@ -89,5 +91,5 @@ export default function EventFormPage() {
                     ...f,
                     end: e.target.value
                   }));
-                }} /></label></div>{calError && <p role="alert">{calError}</p>}<div className="prediction-wrap" aria-busy={calBusy}>{<AvailabilityCalendar />}{calBusy && <div className="prediction-loader" role="status"><span className="spinner" />Loading monthly availability…</div>}</div><p className="muted">Selected date: {fmtDate(calDate)}</p></div>{<MemberAvailability />}</>}</div></div></>;
+                }} /></label></div>{calError && <p role="alert">{calError}</p>}<div className="prediction-wrap" aria-busy={calBusy}>{<AvailabilityCalendar />}{calBusy && <div className="prediction-loader" role="status"><span className="spinner" />Loading monthly availability…</div>}</div><p className="muted">Selected date: {fmtDate(calDate)}</p></div>{<MemberAvailability />}</>}</div><div className="event-form-submit"><button type="button" className="primary wide" onClick={save} disabled={saving}><Check size={17} />{saving ? 'Saving…' : draft ? 'Save Changes' : form.type === 'ME_TIME' ? 'Save Me Time' : 'Create Event'}</button></div></div></>;
 }

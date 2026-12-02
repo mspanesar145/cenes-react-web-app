@@ -1,3 +1,4 @@
+import { MessageCircle } from "lucide-react";
 import {imageDebug,fileInfo,errorInfo,clearImageDebug} from '../utils/imageUploadDebugger';
 import { compressEventImage } from '../utils/compressEventImage';
 import { useState } from 'react';
@@ -129,17 +130,6 @@ export function useAppController() {
   }));
   const [showMeTime, setShowMeTime] = useState(true);
   const [events, setEvents] = useState(() => initialEvents);
-  const [chats, setChats] = useState(() => stored('cenes-chats-v1', {
-    ev1: [{
-      user: profile?.userId,
-      text: 'Hi everyone! Let’s finalize our plans 🎉',
-      at: '10:30'
-    }, {
-      user: 'u2',
-      text: 'Sounds great! What time should we meet?',
-      at: '10:32'
-    }]
-  }));
   const [role, setRole] = useState(() => 'USER');
   const [screen, setScreen] = useState('dashboard');
   const [selected, setSelected] = useState('ev1');
@@ -154,8 +144,7 @@ export function useAppController() {
   const [toast, setToast] = useState('');
   const [invite, setInvite] = useState(null);
   const [draft, setDraft] = useState(null);
-  const [message, setMessage] = useState('');
-  const [chatEvent, setChatEvent] = useState('ev1');
+  const [chatEvent, setChatEvent] = useState(null);
   const [detailTab, setDetailTab] = useState('about');
   const [memberFilter, setMemberFilter] = useState('All');
   const [form, setForm] = useState({
@@ -172,7 +161,6 @@ export function useAppController() {
     members: []
   });
   useEffect(() => localStorage.setItem('cenes-calendar-sources-v2', JSON.stringify(calendarSources)), [calendarSources]);
-  useEffect(() => localStorage.setItem('cenes-chats-v1', JSON.stringify(chats)), [chats]);
   useEffect(() => localStorage.setItem('cenes-role-v1', JSON.stringify(role)), [role]);
   const notify = s => setToast(s);
   const go = s => {
@@ -188,8 +176,8 @@ export function useAppController() {
   };
   const event = events.find(e => e.id === selected);
   const visibleEvents = events.filter(e => e.type !== 'ME_TIME' && e.title.toLowerCase().includes(search.toLowerCase()));
-  const isPast = e => e.date < iso(today);
-  const viewEvents = visibleEvents.filter(e => filter === 'All' || filter === 'Upcoming' && !isPast(e) || filter === 'Past' && isPast(e) || filter === 'Mine' && e.owner === profile?.userId || filter === 'Invited' && e.owner !== profile?.userId);
+  const isPast = e => new Date(e.endTime).getTime() < Date.now();
+  const viewEvents = visibleEvents.filter(e => filter === 'Cancelled' ? e.status === 'CANCELLED' : e.status !== 'CANCELLED' && (filter === 'All' || filter === 'Upcoming' && !isPast(e) || filter === 'Past' && isPast(e) || filter === 'Mine' && e.owner === profile?.userId || filter === 'Invited' && e.owner !== profile?.userId));
   const rsvpLocks = React.useRef(new Set());
   const [rsvpBusy, setRsvpBusy] = useState({});
   const respondToEvent = async (e, status) => {
@@ -516,21 +504,6 @@ export function useAppController() {
     }
   };
 
-  const send = () => {
-    if (!message.trim()) return;
-    setChats(old => ({
-      ...old,
-      [chatEvent]: [...(old[chatEvent] || []), {
-        user: profile?.userId,
-        text: message.trim(),
-        at: new Date().toLocaleTimeString('en-IN', {
-          hour: '2-digit',
-          minute: '2-digit'
-        })
-      }]
-    }));
-    setMessage('');
-  };
   const upload = e => {
     let f = e.target.files?.[0];
     if (!f) return;
@@ -544,27 +517,10 @@ export function useAppController() {
     r.onerror=()=>imageDebug('Event preview FileReader failed');
     r.readAsDataURL(f);
   };
-  const menu = role === 'ADMIN' ? [['dashboard', 'Admin Dashboard', LayoutDashboard], ['users', 'Users', Users], ['reports', 'Reports', BarChart3], ['settings', 'Settings', Settings]] : [['dashboard', 'Dashboard', LayoutDashboard], ['events', 'My Events', CalendarDays], ['create', 'Create Event', CalendarPlus], ['calendar', 'My Calendar', CalendarCheck], ['metime', 'Me Time', Heart], ['friends', 'Friends', Users], ['profile', 'Profile', UserRound]];
+  const menu = role === 'ADMIN' ? [['dashboard', 'Admin Dashboard', LayoutDashboard], ['users', 'Users', Users], ['reports', 'Reports', BarChart3], ['settings', 'Settings', Settings]] : [['dashboard', 'Dashboard', LayoutDashboard], ['events', 'My Events', CalendarDays], ['create', 'Create Event', CalendarPlus], ['calendar', 'My Calendar', CalendarCheck], ['metime', 'Me Time', Heart], ['chats', 'Chats', MessageCircle], ['friends', 'Friends', Users], ['profile', 'Profile', UserRound]];
   const setDemoRole = v => {
     setRole(v);
     go('dashboard');
-  };
-  const shareEvent = async e => {
-    let url;
-    try {
-      if (!confirm('Create a public invitation link? Anyone with it can view and join.')) return;
-      const {token} = await api.createInvitation(e.id);
-      url = `${location.origin}/?invite=${encodeURIComponent(token)}`;
-      if (navigator.share) await navigator.share({
-        title: e.title,
-        url
-      });else if (navigator.clipboard) {
-        await navigator.clipboard.writeText(url);
-        notify('Public invitation link copied.');
-      } else window.prompt('Copy invitation link',url);
-    } catch (err) {
-      if (err.name !== 'AbortError') { if (url) window.prompt('Copy invitation link',url); else notify(friendly(err,'Unable to create invitation')); }
-    }
   };
   const updateProfile = async file => {
     if (profileLock.current) return;
@@ -656,11 +612,6 @@ export function useAppController() {
     event,
     detailTab,
     setDetailTab,
-    chats,
-    message,
-    setMessage,
-    setChats,
-    shareEvent,
     setEvents,
     notify,
     calendarView,
@@ -671,7 +622,6 @@ export function useAppController() {
     setCalendarSources,
     chatEvent,
     setChatEvent,
-    send,
     profileBusy,
     photoInput,
     photoBusy,
@@ -692,6 +642,8 @@ export function useAppController() {
     authBusy,
     setAuthBusy,
     load,
+    mapEvent,
+    instant,
     setProfile,
     friendly,
     sent,

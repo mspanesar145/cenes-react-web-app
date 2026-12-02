@@ -20,6 +20,6 @@ export const eventsApi = {
     role: string;
     status: string;
   }[]>(`/api/v1/events/${id}/members`),
-  rsvp: (id: string, status: 'ACCEPTED' | 'DECLINED') => request<{userId: string; status?: string; invitationStatus?: string}>(`/api/v1/events/${encodeURIComponent(id)}/rsvp`, 'POST', {status}),
+  rsvp: (id: string, status: 'ACCEPTED' | 'DECLINED' | 'TENTATIVE') => request<{userId: string; status?: string; invitationStatus?: string}>(`/api/v1/events/${encodeURIComponent(id)}/rsvp`, 'POST', {status}),
   edit: (id: string, body: unknown) => request<EventItem>(`/api/v1/events/${id}`, 'PUT', body)
 };
