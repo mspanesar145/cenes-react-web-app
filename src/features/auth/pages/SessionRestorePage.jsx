@@ -8,8 +8,9 @@ export default function SessionRestorePage() {
     setRestoreAttempt,
     setRestoreError
   } = useAppState();
-  return <div className="card auth-original"><img width="90" src="/cenes-logo.png" alt="Cenes" />{restoring ? <div className="auth-progress" role="status"><span className="auth-spinner" /> Restoring your session…</div> : <><p role="alert">{restoreError}</p><button className="primary wide" onClick={() => setRestoreAttempt(x => x + 1)}>Retry</button><button className="ghost wide" onClick={() => {
+  if (restoring) return <main className="session-logo-screen" role="status" aria-label="Loading Cenes"><img src="/cenes-logo.png" alt="Cenes" /></main>;
+  return <div className="card auth-original"><img width="90" src="/cenes-logo.png" alt="Cenes" /><><p role="alert">{restoreError}</p><button className="primary wide" onClick={() => setRestoreAttempt(x => x + 1)}>Retry</button><button className="ghost wide" onClick={() => {
         logout();
         setRestoreError('');
-      }}>Back to login</button></>}</div>;
+      }}>Back to login</button></></div>;
 }
