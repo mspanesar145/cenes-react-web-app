@@ -1,4 +1,4 @@
-import { MessageCircle } from "lucide-react";
+import { Sparkles, MessageCircle } from "lucide-react";
 import {imageDebug,fileInfo,errorInfo,clearImageDebug} from '../utils/imageUploadDebugger';
 import { compressEventImage } from '../utils/compressEventImage';
 import { useState } from 'react';
@@ -517,7 +517,7 @@ export function useAppController() {
     r.onerror=()=>imageDebug('Event preview FileReader failed');
     r.readAsDataURL(f);
   };
-  const menu = role === 'ADMIN' ? [['dashboard', 'Admin Dashboard', LayoutDashboard], ['users', 'Users', Users], ['reports', 'Reports', BarChart3], ['settings', 'Settings', Settings]] : [['dashboard', 'Dashboard', LayoutDashboard], ['events', 'My Events', CalendarDays], ['create', 'Create Event', CalendarPlus], ['calendar', 'My Calendar', CalendarCheck], ['metime', 'Me Time', Heart], ['chats', 'Chats', MessageCircle], ['friends', 'Friends', Users], ['profile', 'Profile', UserRound]];
+  const menu = role === 'ADMIN' ? [['dashboard', 'Admin Dashboard', LayoutDashboard], ['users', 'Users', Users], ['reports', 'Reports', BarChart3], ['settings', 'Settings', Settings]] : [['dashboard', 'Dashboard', LayoutDashboard], ['events', 'My Events', CalendarDays], ['ai', 'AI Assistant', Sparkles], ['create', 'Create Event', CalendarPlus], ['calendar', 'My Calendar', CalendarCheck], ['metime', 'Me Time', Heart], ['chats', 'Chats', MessageCircle], ['friends', 'Friends', Users], ['profile', 'Profile', UserRound]];
   const setDemoRole = v => {
     setRole(v);
     go('dashboard');
