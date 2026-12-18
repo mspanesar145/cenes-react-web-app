@@ -1,3 +1,5 @@
+import {draftForm} from '../features/ai/aiLogic';
+import {invitationStatus} from '../features/events/components/InvitationActions';
 import { Sparkles, MessageCircle } from "lucide-react";
 import {imageDebug,fileInfo,errorInfo,clearImageDebug} from '../utils/imageUploadDebugger';
 import { compressEventImage } from '../utils/compressEventImage';
@@ -133,7 +135,7 @@ export function useAppController() {
   const [role, setRole] = useState(() => 'USER');
   const [screen, setScreen] = useState('dashboard');
   const [selected, setSelected] = useState('ev1');
-  const [filter, setFilter] = useState('Upcoming');
+  const [filter, setFilter] = useState('Accepted');
   const [month, setMonth] = useState(new Date(today.getFullYear(), today.getMonth(), 1));
   const [calDate, setCalDate] = useState(iso(today));
   const [start, setStart] = useState('13:00');
@@ -144,6 +146,8 @@ export function useAppController() {
   const [toast, setToast] = useState('');
   const [invite, setInvite] = useState(null);
   const [draft, setDraft] = useState(null);
+  const [formOrigin,setFormOrigin] = useState(null);
+  const [detailOrigin,setDetailOrigin] = useState(null);
   const [chatEvent, setChatEvent] = useState(null);
   const [detailTab, setDetailTab] = useState('about');
   const [memberFilter, setMemberFilter] = useState('All');
@@ -169,7 +173,8 @@ export function useAppController() {
     setMobileNav(false);
     setSearch('');
   };
-  const openEvent = e => {
+  const openEvent = (e,origin=null) => {
+    setDetailOrigin(origin);
     setSelected(e.id);
     setDetailTab('about');
     go('detail');
@@ -177,7 +182,13 @@ export function useAppController() {
   const event = events.find(e => e.id === selected);
   const visibleEvents = events.filter(e => e.type !== 'ME_TIME' && e.title.toLowerCase().includes(search.toLowerCase()));
   const isPast = e => new Date(e.endTime).getTime() < Date.now();
-  const viewEvents = visibleEvents.filter(e => filter === 'Cancelled' ? e.status === 'CANCELLED' : e.status !== 'CANCELLED' && (filter === 'All' || filter === 'Upcoming' && !isPast(e) || filter === 'Past' && isPast(e) || filter === 'Mine' && e.owner === profile?.userId || filter === 'Invited' && e.owner !== profile?.userId));
+  const accepted = e => e.owner === profile?.userId || invitationStatus(e,profile?.userId)==='ACCEPTED';
+  const pending = e => e.owner!==profile?.userId && ['PENDING','TENTATIVE'].includes(invitationStatus(e,profile?.userId));
+  const declined = e => e.owner!==profile?.userId && invitationStatus(e,profile?.userId)==='DECLINED';
+  const timelineEvents = events.filter(e=>e.status!=='CANCELLED' && accepted(e));
+  const countable=events.filter(e=>e.type!=='ME_TIME'&&e.status!=='CANCELLED'&&!isPast(e));
+  const invitationCounts={Accepted:countable.filter(accepted).length,Pending:countable.filter(pending).length,Declined:countable.filter(declined).length};
+  const viewEvents = visibleEvents.filter(e => filter === 'Cancelled' ? e.status === 'CANCELLED' : e.status !== 'CANCELLED' && (filter === 'All' || filter === 'Accepted' && !isPast(e) && accepted(e) || filter === 'Pending' && !isPast(e) && pending(e) || filter === 'Declined' && !isPast(e) && declined(e) || filter === 'Upcoming' && !isPast(e) && !declined(e) || filter === 'Past' && isPast(e) || filter === 'Mine' && e.owner === profile?.userId || filter === 'Invited' && e.owner !== profile?.userId)).sort((a,b)=>filter==='Past'?Date.parse(b.startTime)-Date.parse(a.startTime):Date.parse(a.startTime)-Date.parse(b.startTime));
   const rsvpLocks = React.useRef(new Set());
   const [rsvpBusy, setRsvpBusy] = useState({});
   const respondToEvent = async (e, status) => {
@@ -188,12 +199,7 @@ export function useAppController() {
     try {
       const row = await api.rsvp(e.id, status);
       if (sessionOwner.current !== uid) return;
-      if (status === 'DECLINED') {
-        setEvents(v => v.filter(x => x.id !== e.id));
-        if (screen === 'detail' && selected === e.id) go('events');
-      } else {
-        setEvents(v => v.map(x => x.id === e.id ? {...x, memberRows: (x.memberRows || []).map(m => m.userId === uid ? {...m, ...row, status, invitationStatus: status} : m)} : x));
-      }
+      setEvents(v => v.map(x => x.id === e.id ? {...x, myInvitationStatus:status, memberRows: (x.memberRows || []).map(m => m.userId === uid ? {...m, ...row, status, invitationStatus: status} : m)} : x));
       notify(status === 'ACCEPTED' ? 'Invitation accepted.' : 'Invitation declined.');
     } catch (err) {
       if (sessionOwner.current === uid) notify(friendly(err, 'Unable to respond to invitation. Please try again.'));
@@ -235,10 +241,10 @@ export function useAppController() {
     const z = e.timezone || zone;
     const [date, start] = parts(e.startTime, z),
       [endDate, end] = parts(e.endTime, z);
-    let members = [],
+    let members = [], membersLoaded=false,
       image = '';
     try {
-      members = await api.members(e.id);
+      members = await api.members(e.id); membersLoaded=true;
     } catch {
       notify('Unable to load event members.');
     }
@@ -256,12 +262,29 @@ export function useAppController() {
       endDate,
       owner: e.ownerId,
       members: members.map(m => m.userId),
-      memberRows: members,
+      memberRows: members, membersLoaded,
       image,
       type: e.eventType === 'ME_TIME' ? 'ME_TIME' : 'EVENT',
       visibility: e.visibility,
       repeat: repeatLabel(e.recurrenceRule)
     };
+  };
+  const openEventById = async (id,origin=null) => {
+    const uid=profile?.userId;
+    if(!uid || !id) return;
+    const mapped=await mapEvent(await api.event(id));
+    if(sessionOwner.current!==uid)return;
+    setEvents(old=>[mapped,...old.filter(e=>e.id!==mapped.id)]);
+    openEvent(mapped,origin);
+  };
+  const [refreshingEvents,setRefreshingEvents]=useState(false);
+  const refreshLock=React.useRef(false);
+  const refreshEvents=async()=>{
+    if(refreshLock.current||saveLock.current||!profile?.userId)return;
+    const uid=profile.userId;refreshLock.current=true;setRefreshingEvents(true);
+    try{const r=await api.events();const mapped=await Promise.all(r.content.map(mapEvent));if(sessionOwner.current===uid)setEvents(old=>mapped.map(e=>imageJobs.current.has(e.id)?{...e,image:old.find(x=>x.id===e.id)?.image||e.image}:e));}
+    catch(e){if(sessionOwner.current===uid)notify(friendly(e,'Unable to refresh events.'));}
+    finally{refreshLock.current=false;setRefreshingEvents(false);}
   };
   const load = async p => {
     const f = await api.friends();
@@ -281,7 +304,7 @@ export function useAppController() {
     const link = new URLSearchParams(location.search).get('event');
     if (link) {
       const found = mapped.find(e => e.id === link);
-      if (found) openEvent(found);else notify('This event is unavailable or you do not have access.');
+      if (found) openEvent(found);else try {const e=await mapEvent(await api.event(link));setEvents(old=>[e,...old.filter(x=>x.id!==e.id)]);openEvent(e);} catch {notify('This event is unavailable or you do not have access.');}
       history.replaceState(null, '', location.pathname);
     }
   };
@@ -373,12 +396,13 @@ export function useAppController() {
   const openCreate = (type = 'EVENT', existing = null) => {
     if (saveLock.current) return;
     if (existing && imageJobs.current.get(existing.id)?.running) return notify('Please wait for the cover upload to finish before editing.');
-    const now = new Date(),
+    const now = new Date(Math.ceil((Date.now()+60000)/1800000)*1800000),
       later = new Date(now.getTime() + 3600000),
       time = d => d.toTimeString().slice(0, 5);
     const d = existing?.date || iso(now),
       a = existing?.start || time(now),
       b = existing?.end || time(later);
+    setFormOrigin(null);
     setFriendModal(false);
     setPredictions({});
     setZone(existing?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone);
@@ -390,18 +414,20 @@ export function useAppController() {
     setEnd(b);
     setForm(existing ? {
       ...existing,
-      members: type === 'ME_TIME' ? [profile.userId] : [...existing.members],
+      members: type === 'ME_TIME' ? [profile.userId] : [...new Set([profile.userId,...existing.members.filter(id=>!['DECLINED','REMOVED'].includes(existing.memberRows?.find(m=>m.userId===id)?.status))])],
       ...(type === 'ME_TIME' ? {
         visibility: 'PRIVATE',
-        location: ''
+        location: '', locationType:null, googlePlaceId:null
       } : {})
     } : {
       title: '',
       description: '',
       date: d,
+      endDate: iso(later),
       start: a,
       end: b,
       location: '',
+      locationType:null, googlePlaceId:null,
       image: '',
       type,
       visibility: type === 'ME_TIME' ? 'PRIVATE' : 'SHARED_WITH_MEMBERS',
@@ -409,6 +435,15 @@ export function useAppController() {
       members: [profile.userId]
     });
     go('create');
+  };
+  const openAiDraft = d => {
+    if(saveLock.current)return;
+    const {zone:tz,guests,form:next}=draftForm(d,profile.userId);
+    const all=new Map(people.map(p=>[p.id,p]));
+    for(const g of guests){const n=g.displayName||'Friend';all.set(g.userId,{...all.get(g.userId),id:g.userId,name:n,initials:n.split(/\s+/).map(x=>x[0]).slice(0,2).join('')})}
+    setPeople([...all.values()]);
+    setFormOrigin('ai');setFriendModal(false);setPredictions({});setZone(tz);setDraft(null);setImageFile(null);
+    setCalDate(next.date);setMonth(new Date(next.date+'T12:00:00'));setStart(next.start);setEnd(next.end);setForm(next);go('create');
   };
   const ids = screen === 'create' ? [...new Set([profile?.userId, ...form.members].filter(Boolean))] : memberIds;
   const key = JSON.stringify([...new Set(ids)].sort());
@@ -418,9 +453,9 @@ export function useAppController() {
     let active = true;
     setPredictions({});
     setCalError('');
-    if (!start || !end || end <= start) {
+    if (!start || !end || end <= start || (form.endDate && form.endDate!==form.date)) {
       setCalBusy(false);
-      if (end < start) setCalError('Overnight availability predictions are not supported yet. You can still save your event.');
+      if (end <= start || form.endDate!==form.date) setCalError('Monthly availability preview is only available for same-day events. Review the AI recommendation or edit the time.');
       return;
     }
     setCalBusy(true);
@@ -442,29 +477,33 @@ export function useAppController() {
       active = false;
       clearTimeout(timer);
     };
-  }, [screen, form.type, profile, monthKey, start, end, zone, key, draft]);
+  }, [screen, form.type, form.date, form.endDate, profile, monthKey, start, end, zone, key, draft]);
   const availability = (date, a, b, id) => !calBusy && predictions[date]?.members?.find(m => m.userId === id)?.status;
   const save = async () => {
     if (saveLock.current) return;
     if (!form.title.trim()) return notify('Please enter an event title.');
-    if (!form.start || !form.end || form.end === form.start) return notify('End time must be after start time.');
+    if (!form.start || !form.end) return notify('Choose a start and end time.');
     saveLock.current = true;
     setSaving(true);
     try {
       const old = events.find(e => e.id === draft);
       const d = form.date || old?.date || iso(new Date());
-      const unchanged = old && d === old.date && form.start === old.start && form.end === old.end;
+      const endDate = form.endDate || d;
+      const unchanged = old && d === old.date && endDate === (old.endDate||old.date) && form.start === old.start && form.end === old.end;
+      const startTime=unchanged?old.startTime:instant(d,form.start,zone);
+      const endTime=unchanged?old.endTime:instant(endDate,form.end,zone);
+      if(Date.parse(endTime)<=Date.parse(startTime))return notify('End date and time must be after the start.');
+      if(!draft && Date.parse(startTime)<=Date.now())return notify('Choose a future start time.');
       const body = {
         title: form.title.trim(),
         description: form.description,
         ...(form.type === 'ME_TIME' ? draft ? {
-          location: ''
+          location: '', locationType:null, googlePlaceId:null
         } : {} : {
-          location: form.location
+          location: form.location, locationType: form.locationType || (form.location?'CUSTOM':null), googlePlaceId: form.googlePlaceId || null
         }),
         timezone: zone,
-        startTime: unchanged ? old.startTime : instant(d, form.start, zone),
-        endTime: unchanged ? old.endTime : instant(form.end < form.start ? iso(new Date(new Date(d + 'T12:00:00').getTime() + 86400000)) : d, form.end, zone),
+        startTime, endTime,
         visibility: form.type === 'ME_TIME' ? 'PRIVATE' : form.visibility,
         recurrenceRule: form.type === 'ME_TIME' ? repeatRules[form.repeat] ?? (form.repeat === 'Never' ? null : form.repeat) : old?.recurrenceRule || null
       };
@@ -473,23 +512,34 @@ export function useAppController() {
         eventType: form.type === 'ME_TIME' ? 'ME_TIME' : 'NORMAL',
         memberIds: form.type === 'ME_TIME' ? [] : form.members.filter(id => id !== profile.userId)
       });
+      // On edit, reconcile only a freshly loaded roster. Re-running is safe after partial success.
+      if(draft && form.type!=='ME_TIME' && old?.membersLoaded){
+        try {
+          const rows=await api.members(draft);
+          const current=rows.filter(m=>m.userId!==profile.userId && m.role!=='OWNER' && !['REMOVED','DECLINED'].includes(m.status||m.invitationStatus));
+          const wanted=new Set(form.members.filter(id=>id!==profile.userId));
+          for(const m of current)if(!wanted.has(m.userId))await api.removeMember(draft,m.userId);
+          for(const id of wanted)if(!current.some(m=>m.userId===id))await api.addMember(draft,id);
+        }catch(err){notify('Event details saved, but some guest changes failed. Keep this form open and retry.');return;}
+      }
       // The create/edit response is authoritative; render it without waiting for follow-up requests.
       const owner = e.ownerId || profile.userId;
       if (sessionOwner.current !== profile.userId) return;
       const [date, start] = parts(e.startTime || body.startTime, e.timezone || zone);
-      const [endDate, end] = parts(e.endTime || body.endTime, e.timezone || zone);
-      const members = old?.members || [...new Set([owner, ...(form.type === 'ME_TIME' ? [] : form.members)])];
-      const updated = {...old, ...body, ...e, owner, date, start, endDate, end,
-        members, memberRows: old?.memberRows || [], image: old?.image || '',
+      const [savedEndDate, end] = parts(e.endTime || body.endTime, e.timezone || zone);
+      const members = [...new Set([owner, ...(form.type === 'ME_TIME' ? [] : form.members)])];
+      const updated = {...old, ...body, ...e, owner, date, start, endDate:savedEndDate, end,
+        members, memberRows: old?.memberRows || [], membersLoaded:old?.membersLoaded||!draft, image: old?.image || '',
         type: form.type, repeat: form.repeat};
       setEvents(v => [updated, ...v.filter(x => x.id !== e.id)]);
       setSelected(e.id);
       setDetailTab('about');
+      setDetailOrigin(formOrigin);
       go('detail');
       notify(draft ? 'Event updated successfully.' : 'Event created successfully.');
       // Refresh membership independently; do not overwrite the cover or event details.
       void api.members(e.id).then(rows => {
-        if (sessionOwner.current === owner) setEvents(v => v.map(x => x.id === e.id ? {...x, members: rows.map(m => m.userId), memberRows: rows} : x));
+        if (sessionOwner.current === owner) setEvents(v => v.map(x => x.id === e.id ? {...x, members: rows.map(m => m.userId), memberRows: rows, membersLoaded:true} : x));
       }).catch(() => {});
       if (imageFile) {
         const job = {file: imageFile, owner, running: false, uploaded: false};
@@ -583,7 +633,8 @@ export function useAppController() {
     end,
     ids,
     availability,
-    openEvent,
+    openEvent, openEventById, openAiDraft, formOrigin, detailOrigin,
+    timelineEvents, invitationCounts, zone, refreshEvents, refreshingEvents,
     isPast,
     role,
     openCreate,

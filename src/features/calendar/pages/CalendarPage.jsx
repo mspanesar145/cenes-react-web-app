@@ -15,7 +15,7 @@ export default function CalendarPage() {
     month,
     calDate,
     calendarView,
-    events,
+    timelineEvents,
     showMeTime,
     openEvent,
     openCreate,
@@ -40,7 +40,7 @@ export default function CalendarPage() {
     d.setDate(d.getDate() + i);
     return iso(d);
   }) : [];
-  const dayEvents = d => events.filter(e => e.status !== 'CANCELLED' && e.date === d && (showMeTime || e.type !== 'ME_TIME')).sort((a, b) => a.start.localeCompare(b.start));
+  const dayEvents = d => timelineEvents.filter(e => e.status !== 'CANCELLED' && e.date === d && (showMeTime || e.type !== 'ME_TIME')).sort((a, b) => a.start.localeCompare(b.start));
   const eventChip = e => <button key={e.id} className={'agenda-chip ' + (e.type === 'ME_TIME' ? 'me' : '')} onClick={() => openEvent(e)} title={`${e.title} · ${fmtTime(e.start)}`}><span>{fmtTime(e.start)}</span> {e.title}</button>;
   return <><div className="page-title"><div><h1>My Calendar</h1><p>Your events, Me Time and connected calendars in one place.</p></div><button type="button" className="primary event-icon-action" aria-label="Create event" title="Create event" onClick={() => openCreate()}><Plus size={24} aria-hidden="true" /></button></div><div className="calendar-workspace"><div className="card"><div className="cal-toolbar"><div className="cal-head"><button className="iconbtn" onClick={() => setMonth(new Date(year, mon - 1, 1))}><ChevronLeft size={18} /></button><h3>{month.toLocaleString('en-IN', {
                 month: 'long',

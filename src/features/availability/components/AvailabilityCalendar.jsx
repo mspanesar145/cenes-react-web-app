@@ -43,7 +43,7 @@ export default function AvailabilityCalendar({
           setCalDate(d);
           if (screen === 'create') setForm(f => ({
             ...f,
-            date: d
+            date: d, endDate: !f.endDate || f.endDate===f.date || f.endDate<d ? d : f.endDate
           }));
         }} disabled={!interactive || past} title={past ? 'Past date unavailable' : a ? `${a.actualAvailabilityPercentage}% available` : 'Availability unknown'}>{i + 1}</button>;
       })}</div><div className="legend">{[[0, '#FF0000'], [25, '#FFFF00'], [50, '#FFA500'], [75, '#39FF14'], [100, '#008000']].map(([n, c]) => <span key={n}><i className="dot" style={{
